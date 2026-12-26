@@ -393,6 +393,27 @@ const GAS_ADMIN_TOKEN = "boss0000"; // 請與 GAS 腳本內的 ADMIN_TOKEN 保�
 let bossSessionToken = "";
 
 // 電話號碼正規化（只保留數字，避免 0912-345-678 與 0912345678 比對失敗）
+function getCurrentDateInfo() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  const dateStr = `${y}-${m}-${d}`;
+
+  const temp = new Date(Date.UTC(y, now.getMonth(), now.getDate()));
+  const dayNum = temp.getUTCDay() || 7;
+  temp.setUTCDate(temp.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(temp.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((temp - yearStart) / 86400000) + 1) / 7);
+  const weekLabel = `${temp.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+
+  return {
+    date: dateStr,
+    week: weekLabel,
+    timestamp: now.toLocaleString("zh-TW")
+  };
+}
+
 function normalizePhone(p) {
   return String(p || "").replace(/\D/g, "");
 }
@@ -536,6 +557,25 @@ let guestForm = {
   note: ""
 };
 let lookupPhone = localStorage.getItem(GUEST_PHONE_KEY) || "";
+let editingOrderId = null; // 客人正在修改的既有訂單 ID
+let pendingConfirmOrder = null; // 等待客人二次確認的新訂單/修改訂單
+const EDIT_WINDOW_MS = 5 * 60 * 1000; // 5 分鐘內可修改
+
+function getRemainingEditMs(o) {
+  if (!o || !o.id) return 0;
+  // 僅「待處理」或「已確認，待處理」且在建立後 5 分鐘內的訂單可讓客人修改
+  if (o.status !== "待處理" && o.status !== "已確認，待處理") return 0;
+  const elapsed = Date.now() - Number(o.id);
+  return Math.max(0, EDIT_WINDOW_MS - elapsed);
+}
+
+function formatCountdown(ms) {
+  const totalSec = Math.ceil(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
 
 // 老闆後台狀態
 let bossTab = "orders"; // 'orders' | 'items'
@@ -855,12 +895,70 @@ function renderGuest(el) {
   let h = `
     <div class="tabs">
       <button type="button" class="tab-btn ${guestTab === "order" ? "active" : ""}" onclick="setGuestTab('order')">線上叫貨</button>
+      ${pendingConfirmOrder ? `<button type="button" class="tab-btn ${guestTab === "confirm" ? "active" : ""}" onclick="setGuestTab('confirm')">確認訂單</button>` : ""}
       <button type="button" class="tab-btn ${guestTab === "my" ? "active" : ""}" onclick="setGuestTab('my')">
         查詢訂單
         ${pendingConfirmCount > 0 ? `<span class="tab-badge">${pendingConfirmCount}</span>` : ""}
       </button>
     </div>
   `;
+
+  if (guestTab === "confirm" && pendingConfirmOrder) {
+    const o = pendingConfirmOrder;
+    h += `
+      <div class="card">
+        <h2>${o.isEdit ? "確認修改訂單" : "確認您的訂單"}</h2>
+        <p class="small" style="margin:0 0 14px 0;">請核對以下資料與品項數量，確認無誤後再送出。</p>
+        <div style="background:#faf8f5;border:1px solid #ece8e0;border-radius:10px;padding:14px;margin-bottom:14px;">
+          <div class="small" style="margin-bottom:4px;"><b>聯絡電話：</b>${esc(o.phone)}</div>
+          <div class="small" style="margin-bottom:4px;"><b>訂購人／店名：</b>${esc(o.buyer)}</div>
+          <div class="small" style="margin-bottom:4px;"><b>取貨／送貨方式：</b>${esc(o.mode)} ${o.ptime ? `（${esc(o.ptime)}）` : ""}</div>
+          ${o.mode === "送貨" ? `<div class="small" style="margin-bottom:4px;"><b>送貨地點：</b>${esc(o.addr)}</div>` : ""}
+          ${o.note ? `<div class="small"><b>其他備註：</b>${esc(o.note)}</div>` : ""}
+        </div>
+        <div class="table-wrap">
+          <table style="min-width:420px;">
+            <thead>
+              <tr>
+                <th>品名</th>
+                <th>尺寸</th>
+                <th>數量</th>
+                <th>單價</th>
+                <th>加項</th>
+                <th>小計</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${o.items.map(i => {
+                const extra = (i.cooked ? 5 : 0) + (i.thawed ? 3 : 0);
+                const sub = i.q * (Number(i.price) + extra);
+                const extraText = [i.cooked ? "熟的+5" : "", i.thawed ? "退冰+3" : ""].filter(Boolean).join("、") || "-";
+                return `
+                  <tr>
+                    <td><b>${esc(i.name)}</b></td>
+                    <td>${esc(i.size)}</td>
+                    <td>${i.q}</td>
+                    <td>${i.price} 元</td>
+                    <td class="small">${extraText}</td>
+                    <td><b>${sub} 元</b></td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+        <div style="text-align:right;font-size:19px;font-weight:700;margin:16px 0;color:#2f2a26;">
+          訂單總計：${o.total} 元
+        </div>
+        <div class="flex" style="justify-content:space-between;">
+          <button type="button" class="btn btn2" onclick="backFromConfirmToOrder()">返回修改品項</button>
+          <button type="button" class="btn" onclick="finalizePendingOrder()">${o.isEdit ? "確認並儲存修改" : "確認送出訂單"}</button>
+        </div>
+      </div>
+    `;
+    el.innerHTML = h;
+    return;
+  }
 
   if (guestTab === "my") {
     h += `<div class="card">
@@ -894,7 +992,17 @@ function renderGuest(el) {
             </div>
             ${o.note ? `<div class="small" style="margin-bottom:6px;">備註：${esc(o.note)}</div>` : ""}
             ${lastMsg ? `<div class="small" style="color:#92400e;margin-bottom:8px;">老闆訊息：${esc(lastMsg.msg)}（${esc(lastMsg.t)}）</div>` : ""}
-            ${o.status === "老闆已修改，待客戶確認" ? `<button type="button" class="btn btn-sm" onclick="confirmOrder(${o.id})">確認接受修改</button>` : ""}
+            ${(() => {
+              const rem = getRemainingEditMs(o);
+              const btns = [];
+              if (rem > 0) {
+                btns.push(`<button type="button" class="btn btn2 btn-sm" onclick="startEditGuestOrder(${o.id})">修改訂單（剩餘 <span class="order-countdown" data-order-id="${o.id}">${formatCountdown(rem)}</span>）</button>`);
+              }
+              if (o.status === "老闆已修改，待客戶確認") {
+                btns.push(`<button type="button" class="btn btn-sm" onclick="confirmOrder(${o.id})">確認接受修改</button>`);
+              }
+              return btns.length ? `<div class="flex" style="margin-top:8px;">${btns.join("")}</div>` : "";
+            })()}
           </div>
         `;
       }).join("");
@@ -905,6 +1013,20 @@ function renderGuest(el) {
   }
 
   // 線上叫貨畫面
+  if (editingOrderId) {
+    const eo = orders.find(x => x.id === editingOrderId);
+    const rem = eo ? getRemainingEditMs(eo) : 0;
+    h += `
+      <div class="card" style="background:#fffaf0;border:1px solid #f2dfc1;padding:14px 16px;">
+        <div class="flex-between">
+          <div style="font-size:14px;color:#92400e;">
+            <b>正在修改訂單</b>（剩餘可修改時間：<span id="edit-banner-timer">${formatCountdown(rem)}</span>）
+          </div>
+          <button type="button" class="btn btn2 btn-sm" onclick="cancelGuestEdit()">取消修改</button>
+        </div>
+      </div>
+    `;
+  }
   h += `
     <div class="card">
       <h2>叫貨單</h2>
@@ -919,15 +1041,9 @@ function renderGuest(el) {
           <input id="buyer" placeholder="例如：玖玖" value="${esc(guestForm.buyer)}" oninput="guestForm.buyer=this.value">
         </div>
       </div>
-      <div class="grid" style="margin-top:12px;">
-        <div>
-          <label class="field-label" for="date">月 / 日 / 週</label>
-          <input id="date" type="date" value="${esc(guestForm.date)}" oninput="guestForm.date=this.value">
-        </div>
-        <div>
-          <label class="field-label" for="ptime">取貨 / 送貨時間</label>
-          <input id="ptime" type="datetime-local" value="${esc(guestForm.ptime)}" oninput="guestForm.ptime=this.value">
-        </div>
+      <div style="margin-top:12px;">
+        <label class="field-label" for="ptime">取貨 / 送貨時間</label>
+        <input id="ptime" type="datetime-local" value="${esc(guestForm.ptime)}" oninput="guestForm.ptime=this.value">
       </div>
       <div class="flex" style="margin:12px 0;">
         <label class="radio-label">
@@ -1011,7 +1127,7 @@ function renderGuest(el) {
   h += `
     <div class="total-bar">
       <div style="font-size:18px;font-weight:700;color:#2f2a26;">總計：<span id="guestTotal">${calcTotal()}</span> 元</div>
-      <button type="button" class="btn" onclick="submitOrder()">送出訂單</button>
+      <button type="button" class="btn" onclick="submitOrder()">${editingOrderId ? "前往確認修改" : "前往確認訂單"}</button>
     </div>
   `;
 
@@ -1060,22 +1176,52 @@ function submitOrder() {
   user.phone = phone;
   user.name = buyer;
 
-  const o = {
-    id: Date.now(),
+  const nowInfo = getCurrentDateInfo();
+  const existing = editingOrderId ? orders.find(x => x.id === editingOrderId) : null;
+
+  pendingConfirmOrder = {
+    id: existing ? existing.id : Date.now(),
+    isEdit: !!existing,
     phone,
     buyer,
-    date: guestForm.date || "",
+    date: existing ? (existing.date || nowInfo.date) : nowInfo.date,
+    week: existing ? (existing.week || nowInfo.week) : nowInfo.week,
     mode,
     ptime: guestForm.ptime || "",
     addr,
     note: guestForm.note || "",
     items: orderItems,
     total: calcTotal(),
-    status: "待處理",
-    created: new Date().toLocaleString("zh-TW"),
-    history: []
+    status: existing ? existing.status : "待處理",
+    created: existing ? existing.created : nowInfo.timestamp,
+    history: existing ? (existing.history || []) : []
   };
-  orders.unshift(o);
+  guestTab = "confirm";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  render();
+}
+
+function finalizePendingOrder() {
+  if (!pendingConfirmOrder) return;
+  const { isEdit, ...o } = pendingConfirmOrder;
+
+  if (isEdit) {
+    const rem = getRemainingEditMs(o);
+    if (rem <= 0) {
+      showToast("已超過 5 分鐘修改時限，無法再修改此訂單");
+      pendingConfirmOrder = null;
+      editingOrderId = null;
+      guestTab = "my";
+      render();
+      return;
+    }
+    const idx = orders.findIndex(x => x.id === o.id);
+    if (idx >= 0) orders[idx] = o;
+    else orders.unshift(o);
+  } else {
+    orders.unshift(o);
+  }
+
   saveOrders();
   saveOrderToCloud(o, false);
   cart = {};
@@ -1083,8 +1229,64 @@ function submitOrder() {
   cooked = {};
   thawed = {};
   guestForm.note = "";
+  pendingConfirmOrder = null;
+  editingOrderId = null;
   guestTab = "my";
-  showToast("訂單已送出，日後可用此電話查詢");
+  showToast(isEdit ? "訂單修改已儲存並同步至雲端" : "訂單已送出，5 分鐘內仍可再次修改");
+  render();
+}
+
+function backFromConfirmToOrder() {
+  guestTab = "order";
+  render();
+}
+
+function startEditGuestOrder(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o) return;
+  if (getRemainingEditMs(o) <= 0) {
+    showToast("已超過 5 分鐘修改時限");
+    render();
+    return;
+  }
+
+  // 清空目前購物車並帶入該筆訂單內容
+  cart = {};
+  sizes = {};
+  cooked = {};
+  thawed = {};
+  guestForm.phone = o.phone || user.phone;
+  guestForm.buyer = o.buyer || "";
+  guestForm.mode = o.mode || "送貨";
+  guestForm.ptime = o.ptime || "";
+  guestForm.addr = o.addr || "";
+  guestForm.note = o.note || "";
+
+  o.items.forEach(it => {
+    const idx = ITEMS.findIndex(x => x.name === it.name);
+    if (idx >= 0) {
+      cart[idx] = it.q;
+      sizes[idx] = it.size;
+      cooked[idx] = !!it.cooked;
+      thawed[idx] = !!it.thawed;
+    }
+  });
+
+  editingOrderId = o.id;
+  guestTab = "order";
+  showToast("已載入訂單，修改完成後請按「前往確認訂單」");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  render();
+}
+
+function cancelGuestEdit() {
+  editingOrderId = null;
+  cart = {};
+  sizes = {};
+  cooked = {};
+  thawed = {};
+  guestForm.note = "";
+  guestTab = "my";
   render();
 }
 
@@ -1545,6 +1747,33 @@ function exportCSV() {
   a.download = "已處理訂單.csv";
   a.click();
 }
+
+// 每秒更新「5 分鐘內可修改」倒數計時
+setInterval(() => {
+  if (!user || user.role !== "guest") return;
+  let needRerender = false;
+  document.querySelectorAll(".order-countdown").forEach(span => {
+    const oid = Number(span.getAttribute("data-order-id"));
+    const o = orders.find(x => x.id === oid);
+    const rem = getRemainingEditMs(o);
+    if (rem <= 0) needRerender = true;
+    else span.textContent = formatCountdown(rem);
+  });
+  const bannerTimer = document.getElementById("edit-banner-timer");
+  if (bannerTimer && editingOrderId) {
+    const eo = orders.find(x => x.id === editingOrderId);
+    const rem = getRemainingEditMs(eo);
+    if (rem <= 0) {
+      showToast("已超過 5 分鐘修改時限");
+      editingOrderId = null;
+      guestTab = "my";
+      needRerender = true;
+    } else {
+      bannerTimer.textContent = formatCountdown(rem);
+    }
+  }
+  if (needRerender) render();
+}, 1000);
 
 // 初始啟動並向雲端同步最新品項與訂單
 render();
