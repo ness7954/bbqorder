@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>烤肉叫貨系統</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: #f3f1ec;
+    color: #222;
+    line-height: 1.5;
+  }
+  header {
+    background: #2f2a26;
+    color: #fff;
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: 0.5px; font-weight: 600; }
+  .wrap {
+    flex: 1;
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, .06);
+  }
+  .card h2 { margin: 0 0 8px 0; font-size: 20px; font-weight: 600; }
+  .card h3 { margin: 0 0 10px 0; font-size: 17px; font-weight: 600; }
+  input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d8d4cc;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: inherit;
+    background: #fff;
+    color: #222;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: #2f2a26;
+  }
+  label { font-size: 13px; color: #666; display: inline-block; }
+  .field-label { display: block; margin-bottom: 5px; font-weight: 500; color: #555; }
+  .btn {
+    background: #2f2a26;
+    color: #fff;
+    border: 0;
+    padding: 10px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: opacity 0.15s, background 0.15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn-sm { padding: 6px 12px; font-size: 13px; }
+  .btn2 { background: #fff; color: #222; border: 1px solid #ccc; }
+  .btn2:hover { background: #f8f6f2; }
+  .btn-red { background: #b91c1c; color: #fff; }
+  .btn-green { background: #166534; color: #fff; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) {
+    .grid, .grid-3 { grid-template-columns: 1fr; }
+    .card { padding: 16px; }
+  }
+
+  /* 分頁切換列 */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    background: #e9e5dc;
+    padding: 4px;
+    border-radius: 999px;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .tab-btn {
+    border: 0;
+    background: transparent;
+    color: #555;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .tab-btn.active {
+    background: #fff;
+    color: #2f2a26;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  }
+  .tab-badge {
+    background: #b91c1c;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    line-height: 1.3;
+  }
+
+  /* 分類篩選膠囊 */
+  .cat-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .pill {
+    border: 1px solid #d8d4cc;
+    background: #fff;
+    color: #444;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .pill:hover { background: #faf8f5; }
+  .pill.active {
+    background: #2f2a26;
+    color: #fff;
+    border-color: #2f2a26;
+  }
+
+  /* 表格 */
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+  th, td { border-bottom: 1px solid #eee; padding: 10px 8px; text-align: left; vertical-align: middle; }
+  th { background: #faf8f5; color: #555; font-weight: 600; }
+
+  .badge {
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    display: inline-block;
+  }
+  .badge-green { background: #dcfce7; color: #166534; }
+  .badge-amber { background: #fef3c7; color: #92400e; }
+  .small { font-size: 12px; color: #777; }
+  .item {
+    border: 1px solid #ece8e0;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    background: #fff;
+  }
+  .item.selected {
+    border-color: #2f2a26;
+    background: #fdfcfa;
+  }
+  .flex { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .flex-between { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .qty-wrap { display: inline-flex; align-items: center; gap: 4px; }
+  .qty { width: 62px; text-align: center; padding: 6px; font-size: 14px; }
+  .qty-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 1px solid #ccc;
+    background: #fff;
+    color: #222;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .qty-btn:hover { background: #f3f1ec; }
+  .checkbox-label, .radio-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #333;
+  }
+  .checkbox-label input, .radio-label input { width: auto; margin: 0; }
+  .form-box {
+    background: #faf8f5;
+    border: 1px solid #e6e1d6;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .size-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .size-row input[type="text"] { flex: 1; min-width: 110px; }
+  .size-row input[type="number"] { width: 120px; }
+  .edit-panel {
+    background: #fffaf0;
+    border: 1px solid #f2dfc1;
+    border-radius: 10px;
+    padding: 14px;
+    margin: 6px 0;
+  }
+  .price-tag { font-weight: 600; color: #2f2a26; font-size: 14px; }
+  .subtotal-tag { font-size: 13px; color: #166534; font-weight: 600; margin-left: 8px; }
+  .total-bar {
+    position: sticky;
+    bottom: 12px;
+    background: #fff;
+    border: 1px solid #e0dbd2;
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .site-footer {
+    text-align: center;
+    padding: 20px 16px 26px;
+    font-size: 12px;
+    color: #9e978d;
+  }
+  .admin-link {
+    color: #a69f95;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .admin-link:hover { color: #5f584f; text-decoration: underline; }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2f2a26;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: 14px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+    z-index: 999;
+    display: none;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 16px;
+  }
+  .modal-box {
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px;
+    max-width: 380px;
+    width: 100%;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  }
+  .modal-box h4 { margin: 0 0 8px 0; font-size: 17px; }
+  .modal-box p { margin: 0 0 16px 0; font-size: 14px; color: #555; }
+  hr { border: 0; border-top: 1px solid #e6e2da; margin: 16px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="headerTitle">烤肉叫貨系統</h1>
+  <div id="who"></div>
+</header>
+
+<div class="wrap" id="app"></div>
+
+<footer class="site-footer" id="siteFooter"></footer>
+
+<!-- 輕量提示訊息 -->
+<div id="toast" class="toast"></div>
+
+<!-- 自訂確認視窗 -->
+<div id="confirmModal" class="modal-backdrop">
+  <div class="modal-box">
+    <h4 id="confirmTitle">請確認</h4>
+    <p id="confirmMessage"></p>
+    <div class="flex" style="justify-content:flex-end;">
+      <button type="button" class="btn btn2 btn-sm" id="confirmCancelBtn">取消</button>
+      <button type="button" class="btn btn-red btn-sm" id="confirmOkBtn">確定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 預設 47 項完整商品清單
+const DEFAULT_ITEMS = [
+  { name: "豬里肌蔥捲", cat: "捲類", prices: { "6吋": 16, "7吋": 19 }, pack: "5支" },
+  { name: "豬里肌金針捲", cat: "捲類", prices: { "6吋": 15, "7吋": 18 }, pack: "5支" },
+  { name: "培根捲", cat: "捲類", prices: { "6吋": 17, "7吋": 20 }, pack: "5支" },
+  { name: "培根豬金針捲", cat: "捲類", prices: { "6吋": 17, "7吋": 20 }, pack: "5支" },
+  { name: "豬五花蔥捲", cat: "捲類", prices: { "6吋": 18, "7吋": 21 }, pack: "5支" },
+  { name: "豬五花金針捲", cat: "捲類", prices: { "6吋": 17, "7吋": 20 }, pack: "5支" },
+  { name: "松阪豬", cat: "豬/牛/羊", prices: { "7吋": 23 }, pack: "10入" },
+  { name: "梅花豬", cat: "豬/牛/羊", prices: { "7吋": 20 }, pack: "10入" },
+  { name: "扁豬肉", cat: "豬/牛/羊", prices: { "7吋": 18 }, pack: "10入" },
+  { name: "大腸頭", cat: "豬/牛/羊", prices: { "7吋": 22 }, pack: "10入" },
+  { name: "牛肉串", cat: "豬/牛/羊", prices: { "7吋": 22 }, pack: "10入" },
+  { name: "牛五花", cat: "豬/牛/羊", prices: { "7吋": 20 }, pack: "10入" },
+  { name: "羊肉串", cat: "豬/牛/羊", prices: { "6吋": 17 }, pack: "10入" },
+  { name: "台灣骨腿", cat: "雞", prices: { "7吋": 45 }, pack: "5入" },
+  { name: "台灣三節翅", cat: "雞", prices: { "6吋": 12 }, pack: "10入" },
+  { name: "台灣雞心", cat: "雞", prices: { "6吋": 12, "7吋": 17, "8吋": 20 }, pack: "20入" },
+  { name: "台灣雞胗", cat: "雞", prices: { "6吋": 9, "7吋": 12 }, pack: "20入" },
+  { name: "台灣雞脖子", cat: "雞", prices: { "7吋": 10 }, pack: "10入" },
+  { name: "台灣雞尾股", cat: "雞", prices: { "6吋": 8, "7吋": 10, "8吋": 20 }, pack: "20入" },
+  { name: "台灣去油雞皮", cat: "雞", prices: { "6吋": 8, "7吋": 10 }, pack: "20入" },
+  { name: "雞腿肉丁", cat: "雞", prices: { "7吋": 19 }, pack: "10入" },
+  { name: "台灣雞腿肉加蔥", cat: "雞", prices: { "7吋": 19 }, pack: "10入" },
+  { name: "德式大熱狗", cat: "加工", prices: { "7吋": 12 }, pack: "10入" },
+  { name: "小熱狗", cat: "加工", prices: { "7吋": 7, "8吋": 8 }, pack: "20入" },
+  { name: "鑫鑫腸", cat: "加工", prices: { "7吋": 6.5, "8吋": 8 }, pack: "20入" },
+  { name: "一口香腸", cat: "加工", prices: { "7吋": 14, "8吋": 14 }, pack: "20入" },
+  { name: "貢丸", cat: "加工", prices: { "7吋": 9.5, "8吋": 11 }, pack: "20入" },
+  { name: "鱈魚丸", cat: "加工", prices: { "7吋": 7.5, "8吋": 9 }, pack: "20入" },
+  { name: "百頁豆腐", cat: "加工", prices: { "7吋": 7.5, "8吋": 9 }, pack: "20入" },
+  { name: "臭豆腐", cat: "加工", prices: { "7吋": 17 }, pack: "15入" },
+  { name: "豆干", cat: "加工", prices: { "7吋": 8.5, "8吋": 10 }, pack: "20入" },
+  { name: "豆皮", cat: "加工", prices: { "7吋": 11, "8吋": 13 }, pack: "20入" },
+  { name: "基隆甜不辣", cat: "加工", prices: { "7吋": 11, "8吋": 14 }, pack: "20入" },
+  { name: "原黃甜不辣", cat: "加工", prices: { "7吋": 10, "8吋": 12 }, pack: "30入" },
+  { name: "米腸", cat: "加工", prices: { "7吋": 12 }, pack: "20入" },
+  { name: "雞肉捲", cat: "箱購", prices: { "箱": 1700 }, pack: "90入" },
+  { name: "雞腿肉丁(箱)", cat: "箱購", prices: { "箱": 1850 }, pack: "100支" },
+  { name: "牛小排", cat: "箱購", prices: { "箱": 3420 }, pack: "12kg" },
+  { name: "烤乳豬", cat: "箱購", prices: { "箱": 0 }, pack: "7-8斤 / 價錢面議" },
+  { name: "章魚串", cat: "箱購", prices: { "箱": 2700 }, pack: "100支" },
+  { name: "秋刀魚", cat: "箱購", prices: { "箱": 1100 }, pack: "約70支" },
+  { name: "阿根廷魷魚XL", cat: "箱購", prices: { "箱": 2800 }, pack: "220-250G/36支" },
+  { name: "阿根廷魷魚2L", cat: "箱購", prices: { "箱": 3000 }, pack: "250-280G/36支" },
+  { name: "鱈魚(片)", cat: "箱購", prices: { "箱": 270 }, pack: "20/30 1盒" },
+  { name: "鹽烤白蝦(1kg)", cat: "箱購", prices: { "箱": 140 }, pack: "8P 1盒" },
+  { name: "麻糬", cat: "箱購", prices: { "箱": 650 }, pack: "50支" },
+  { name: "一品香米血", cat: "箱購", prices: { "箱": 210 }, pack: "5片裝" }
+];
+
+const DEFAULT_CATS = ["捲類", "豬/牛/羊", "雞", "加工", "箱購"];
+const ITEMS_KEY = "bbq_items";
+const ORDERS_KEY = "bbq_orders";
+
+// Google Apps Script 雲端品項與訂單同步設定
+const GAS_URL = "https://script.google.com/macros/s/AKfycbxDwzLJ8NyTS0LMUnpfIT7nwj3DMryDA7aYhqX4BxysiyFWJwVL6uFr9yXAZhrk-kaF/exec";
+const GAS_ADMIN_TOKEN = "CHANGE_ME_BOSS_SECRET"; // 請與 GAS 腳本內的 ADMIN_TOKEN 保持一致
+let bossSessionToken = "";
+
+// localStorage 讀寫
+function loadItems() {
+  try {
+    const raw = localStorage.getItem(ITEMS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+}
+
+function saveItems() {
+  localStorage.setItem(ITEMS_KEY, JSON.stringify(ITEMS));
+  if (!GAS_URL || !bossSessionToken) return;
+
+  fetch(GAS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      action: "save_items",
+      token: bossSessionToken,
+      actor: user?.name || "boss",
+      items: ITEMS
+    })
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (res.ok) showToast(`已同步至雲端品項表（${res.count} 項）`);
+      else showToast("雲端存檔失敗（請確認密鑰設定），已先保留於本機");
+    })
+    .catch(() => showToast("網路異常，已先保留於本機"));
+}
+
+async function syncItemsFromCloud(shouldRender = false) {
+  if (!GAS_URL) return;
+  try {
+    const res = await fetch(`${GAS_URL}?type=items&t=${Date.now()}`, { cache: "no-store" });
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.items) && data.items.length > 0) {
+      ITEMS = data.items;
+      localStorage.setItem(ITEMS_KEY, JSON.stringify(ITEMS));
+      if (shouldRender) render();
+    }
+  } catch (e) {
+    // 離線或逾時時保留 localStorage / DEFAULT_ITEMS
+  }
+}
+
+function loadOrders() {
+  try {
+    const raw = localStorage.getItem(ORDERS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function saveOrders() {
+  localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+}
+
+async function syncOrdersFromCloud(shouldRender = false) {
+  if (!GAS_URL) return;
+  try {
+    const res = await fetch(`${GAS_URL}?type=orders&t=${Date.now()}`, { cache: "no-store" });
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.orders)) {
+      orders = data.orders.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+      saveOrders();
+      if (shouldRender) render();
+    }
+  } catch (e) {
+    // 離線或逾時時保留 localStorage
+  }
+}
+
+function saveOrderToCloud(order, silent = false) {
+  if (!GAS_URL || !order || !order.id) return;
+  fetch(GAS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      action: "save_order",
+      order
+    })
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (!silent) {
+        if (res.ok) showToast("訂單已同步至雲端");
+        else showToast("雲端訂單同步失敗，已先保留於本機");
+      }
+    })
+    .catch(() => {
+      if (!silent) showToast("網路異常，訂單已先保留於本機");
+    });
+}
+
+function deleteOrderFromCloud(id) {
+  if (!GAS_URL || !bossSessionToken) return;
+  fetch(GAS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      action: "delete_order",
+      token: bossSessionToken,
+      id
+    })
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (res.ok) showToast("已同步刪除雲端訂單");
+      else showToast("雲端刪除失敗（請確認密鑰設定）");
+    })
+    .catch(() => showToast("網路異常，雲端尚未刪除"));
+}
+
+// 全域狀態
+let ITEMS = loadItems();
+let orders = loadOrders();
+let user = null; // null | { name, role: 'guest' | 'boss' }
+let loginView = window.location.hash === "#admin" ? "admin" : "guest"; // 'guest' | 'admin'
+
+// 客人端狀態
+let guestTab = "order"; // 'order' | 'my'
+let guestCatFilter = "全部";
+let cart = {};
+let sizes = {};
+let cooked = {};
+let thawed = {};
+let guestForm = { buyer: "玖玖", date: "", mode: "送貨", ptime: "", addr: "", note: "" };
+
+// 老闆後台狀態
+let bossTab = "orders"; // 'orders' | 'items'
+let editingItemIndex = null;
+let bossNewSizes = [{ label: "6吋", price: "" }, { label: "7吋", price: "" }];
+let bossEditSizes = [];
+
+// 監聽 URL hash 變化（例如手動加上 #admin）
+window.addEventListener("hashchange", () => {
+  if (!user) {
+    loginView = window.location.hash === "#admin" ? "admin" : "guest";
+    render();
+  }
+});
+
+// HTML 跳脫工具
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getDefaultSize(it) {
+  if (!it || !it.prices) return "";
+  const keys = Object.keys(it.prices);
+  if (keys.includes("7吋")) return "7吋";
+  return keys[0] || "";
+}
+
+function getAllCategories() {
+  const set = new Set([...DEFAULT_CATS, ...ITEMS.map(x => x.cat).filter(Boolean)]);
+  return [...set];
+}
+
+// Toast 提示
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = "none"; }, 2500);
+}
+
+// 自訂確認視窗
+let confirmCallback = null;
+function openConfirm(title, message, onOk) {
+  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmMessage").textContent = message;
+  confirmCallback = onOk;
+  document.getElementById("confirmModal").style.display = "flex";
+}
+document.getElementById("confirmCancelBtn").addEventListener("click", () => {
+  document.getElementById("confirmModal").style.display = "none";
+  confirmCallback = null;
+});
+document.getElementById("confirmOkBtn").addEventListener("click", () => {
+  document.getElementById("confirmModal").style.display = "none";
+  const fn = confirmCallback;
+  confirmCallback = null;
+  if (typeof fn === "function") fn();
+});
+
+// 切換登入畫面
+function openAdminLogin() {
+  loginView = "admin";
+  if (window.location.hash !== "#admin") {
+    history.replaceState(null, "", "#admin");
+  }
+  render();
+}
+function backToGuestLogin() {
+  loginView = "guest";
+  if (window.location.hash === "#admin") {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  render();
+}
+
+// 登入驗證
+function guestLogin() {
+  const a = (document.getElementById("gAcc")?.value || "").trim();
+  const p = (document.getElementById("gPwd")?.value || "").trim();
+  if (a === "玖玖" && p === "1111") {
+    user = { name: "玖玖", role: "guest" };
+    guestTab = "order";
+    ITEMS = loadItems();
+    orders = loadOrders();
+    render();
+    syncItemsFromCloud(true);
+    syncOrdersFromCloud(true);
+  } else {
+    showToast("帳號或密碼錯誤，請重新輸入或使用快速登入");
+  }
+}
+
+function quickGuestLogin() {
+  const a = document.getElementById("gAcc");
+  const p = document.getElementById("gPwd");
+  if (a && p) {
+    a.value = "玖玖";
+    p.value = "1111";
+  }
+  guestLogin();
+}
+
+function bossLogin() {
+  const a = (document.getElementById("bAcc")?.value || "").trim();
+  const p = (document.getElementById("bPwd")?.value || "").trim();
+  if (a === "老闆" && p === "0000") {
+    user = { name: "老闆", role: "boss" };
+    bossSessionToken = GAS_ADMIN_TOKEN;
+    bossTab = "orders";
+    ITEMS = loadItems();
+    orders = loadOrders();
+    editingItemIndex = null;
+    render();
+    syncItemsFromCloud(true);
+    syncOrdersFromCloud(true);
+  } else {
+    showToast("管理員帳號或密碼錯誤");
+  }
+}
+
+function logout() {
+  const wasBoss = user && user.role === "boss";
+  user = null;
+  bossSessionToken = "";
+  editingItemIndex = null;
+  loginView = wasBoss ? "admin" : "guest";
+  render();
+}
+
+// 主渲染函式
+function render() {
+  const el = document.getElementById("app");
+  const titleEl = document.getElementById("headerTitle");
+  const whoEl = document.getElementById("who");
+  const footerEl = document.getElementById("siteFooter");
+
+  // 未登入狀態
+  if (!user) {
+    whoEl.innerHTML = "";
+    if (loginView === "admin") {
+      titleEl.textContent = "烤肉叫貨系統（管理後台）";
+      el.innerHTML = `
+        <div class="card" style="max-width:480px;margin:28px auto;padding:28px;">
+          <h2>店家管理登入</h2>
+          <p class="small" style="margin:0 0 18px 0;">此入口僅供店家管理訂單與品項價格使用。</p>
+          <div style="margin-bottom:14px;">
+            <label class="field-label" for="bAcc">管理員帳號</label>
+            <input id="bAcc" placeholder="請輸入管理員帳號" onkeydown="if(event.key==='Enter')bossLogin()">
+          </div>
+          <div style="margin-bottom:18px;">
+            <label class="field-label" for="bPwd">管理員密碼</label>
+            <input id="bPwd" type="password" placeholder="請輸入管理密碼" onkeydown="if(event.key==='Enter')bossLogin()">
+          </div>
+          <div class="flex" style="justify-content:space-between;">
+            <button type="button" class="btn btn2" onclick="backToGuestLogin()">返回客人登入</button>
+            <button type="button" class="btn" onclick="bossLogin()">登入後台</button>
+          </div>
+        </div>
+      `;
+      footerEl.innerHTML = "";
+    } else {
+      titleEl.textContent = "烤肉叫貨系統";
+      el.innerHTML = `
+        <div class="card" style="max-width:480px;margin:28px auto;padding:28px;">
+          <h2>客人登入</h2>
+          <p class="small" style="margin:0 0 18px 0;">請輸入您的專屬帳號與密碼開始線上叫貨。</p>
+          <div style="margin-bottom:14px;">
+            <label class="field-label" for="gAcc">帳號</label>
+            <input id="gAcc" placeholder="請輸入帳號，例如：玖玖" onkeydown="if(event.key==='Enter')guestLogin()">
+          </div>
+          <div style="margin-bottom:18px;">
+            <label class="field-label" for="gPwd">密碼</label>
+            <input id="gPwd" type="password" placeholder="請輸入密碼" onkeydown="if(event.key==='Enter')guestLogin()">
+          </div>
+          <div class="flex">
+            <button type="button" class="btn" style="flex:1;" onclick="guestLogin()">登入</button>
+            <button type="button" class="btn btn2" onclick="quickGuestLogin()">客人快速登入（玖玖）</button>
+          </div>
+          <p class="small" style="margin:16px 0 0 0;">這是您的專屬線上叫貨入口，品項與訂單已連接雲端同步。</p>
+        </div>
+      `;
+      footerEl.innerHTML = `<a class="admin-link" href="#admin" onclick="openAdminLogin();return false;">店家後台管理</a>`;
+    }
+    return;
+  }
+
+  // 已登入狀態
+  footerEl.innerHTML = "";
+  if (user.role === "boss") {
+    titleEl.textContent = "烤肉叫貨系統（管理後台）";
+    whoEl.innerHTML = `${esc(user.name)} ・ <a href="#" onclick="logout();return false" style="color:#fff;text-decoration:underline;">登出</a>`;
+    renderBoss(el);
+  } else {
+    titleEl.textContent = "烤肉叫貨系統";
+    whoEl.innerHTML = `${esc(user.name)} ・ <a href="#" onclick="logout();return false" style="color:#fff;text-decoration:underline;">登出</a>`;
+    renderGuest(el);
+  }
+}
+
+// ========================= 客人端 =========================
+function getItemSubtotal(i) {
+  const it = ITEMS[i];
+  if (!it) return 0;
+  const q = +(cart[i] || 0);
+  if (q <= 0) return 0;
+  const sz = sizes[i] && it.prices[sizes[i]] !== undefined ? sizes[i] : getDefaultSize(it);
+  const price = Number(it.prices[sz] || 0);
+  const add = (cooked[i] ? 5 : 0) + (thawed[i] ? 3 : 0);
+  return q * (price + add);
+}
+
+function calcTotal() {
+  let t = 0;
+  ITEMS.forEach((_, i) => { t += getItemSubtotal(i); });
+  return t;
+}
+
+function updateItemRowUI(i) {
+  const it = ITEMS[i];
+  if (!it) return;
+  const sz = sizes[i] && it.prices[sizes[i]] !== undefined ? sizes[i] : getDefaultSize(it);
+  const unitPrice = sz ? it.prices[sz] : 0;
+  const sub = getItemSubtotal(i);
+  const q = +(cart[i] || 0);
+
+  const priceEl = document.getElementById(`item-price-${i}`);
+  if (priceEl) priceEl.textContent = `單價 ${unitPrice} 元`;
+
+  const subEl = document.getElementById(`item-sub-${i}`);
+  if (subEl) subEl.textContent = q > 0 ? `小計 ${sub} 元` : "";
+
+  const rowEl = document.getElementById(`item-row-${i}`);
+  if (rowEl) {
+    if (q > 0) rowEl.classList.add("selected");
+    else rowEl.classList.remove("selected");
+  }
+
+  const totalEl = document.getElementById("guestTotal");
+  if (totalEl) totalEl.textContent = calcTotal();
+}
+
+function toggleGuestMode(mode) {
+  guestForm.mode = mode;
+  const addrBox = document.getElementById("addrBox");
+  if (addrBox) addrBox.style.display = mode === "送貨" ? "block" : "none";
+}
+
+function changeItemSize(i, val) {
+  sizes[i] = val;
+  updateItemRowUI(i);
+}
+
+function changeItemQty(i, val) {
+  const n = Math.max(0, Number(val) || 0);
+  cart[i] = n;
+  const input = document.getElementById(`item-qty-${i}`);
+  if (input && Number(input.value) !== n) input.value = n;
+  updateItemRowUI(i);
+}
+
+function stepItemQty(i, delta) {
+  const cur = Number(cart[i] || 0);
+  changeItemQty(i, Math.max(0, cur + delta));
+}
+
+function toggleItemExtra(i, type, checked) {
+  if (type === "cooked") cooked[i] = checked;
+  if (type === "thawed") thawed[i] = checked;
+  updateItemRowUI(i);
+}
+
+function setGuestTab(tab) {
+  guestTab = tab;
+  if (tab === "my") syncOrdersFromCloud(true);
+  render();
+}
+
+function setGuestCatFilter(cat) {
+  guestCatFilter = cat;
+  render();
+}
+
+function renderGuest(el) {
+  const pendingConfirmCount = orders.filter(
+    o => (o.buyer === "玖玖" || o.buyer === guestForm.buyer) && o.status === "老闆已修改，待客戶確認"
+  ).length;
+
+  let h = `
+    <div class="tabs">
+      <button type="button" class="tab-btn ${guestTab === "order" ? "active" : ""}" onclick="setGuestTab('order')">線上叫貨</button>
+      <button type="button" class="tab-btn ${guestTab === "my" ? "active" : ""}" onclick="setGuestTab('my')">
+        我的訂單
+        ${pendingConfirmCount > 0 ? `<span class="tab-badge">${pendingConfirmCount}</span>` : ""}
+      </button>
+    </div>
+  `;
+
+  if (guestTab === "my") {
+    const list = orders.filter(o => o.buyer === "玖玖" || o.buyer === guestForm.buyer);
+    h += `<div class="card">
+      <div class="flex-between" style="margin-bottom:8px;">
+        <h2 style="margin:0;">我的訂單紀錄</h2>
+        <button type="button" class="btn btn2 btn-sm" onclick="syncOrdersFromCloud(true);showToast('已重新整理雲端訂單');">重新整理</button>
+      </div>`;
+    if (!list.length) {
+      h += `<p class="small" style="margin:8px 0 0 0;">目前還沒有任何訂單，歡迎至「線上叫貨」選購。</p>`;
+    } else {
+      h += list.map(o => {
+        const statusCls = o.status === "已處理入檔" ? "badge-green" : (o.status.includes("修改") ? "badge-amber" : "");
+        const lastMsg = o.history && o.history.length ? o.history[o.history.length - 1] : null;
+        return `
+          <div style="border:1px solid #ece8e0;padding:14px;border-radius:10px;margin-top:10px;background:#faf8f5;">
+            <div class="flex-between">
+              <b>${esc(o.created)}</b>
+              <span class="badge ${statusCls}">${esc(o.status)}</span>
+            </div>
+            <div class="small" style="margin:6px 0;">
+              ${esc(o.mode)} ${esc(o.ptime || "")} ${o.addr ? "・" + esc(o.addr) : ""} ・ 總計 <b>${o.total} 元</b>
+            </div>
+            <div style="font-size:13px;margin:8px 0;">
+              ${o.items.map(i => `${esc(i.name)} ${esc(i.size)} x${i.q}（${i.price}元${i.cooked ? "・熟的+5" : ""}${i.thawed ? "・退冰+3" : ""}）`).join("<br>")}
+            </div>
+            ${o.note ? `<div class="small" style="margin-bottom:6px;">備註：${esc(o.note)}</div>` : ""}
+            ${lastMsg ? `<div class="small" style="color:#92400e;margin-bottom:8px;">老闆訊息：${esc(lastMsg.msg)}（${esc(lastMsg.t)}）</div>` : ""}
+            ${o.status === "老闆已修改，待客戶確認" ? `<button type="button" class="btn btn-sm" onclick="confirmOrder(${o.id})">確認接受修改</button>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+    h += `</div>`;
+    el.innerHTML = h;
+    return;
+  }
+
+  // 線上叫貨畫面
+  h += `
+    <div class="card">
+      <h2>叫貨單 - ${esc(guestForm.buyer || "玖玖")}</h2>
+      <p class="small" style="margin:0 0 12px 0;">預設 7吋，要 6吋請自行變更。熟的 +5元、退冰 +3元</p>
+      <div class="grid">
+        <div>
+          <label class="field-label" for="buyer">訂購人</label>
+          <input id="buyer" value="${esc(guestForm.buyer)}" oninput="guestForm.buyer=this.value">
+        </div>
+        <div>
+          <label class="field-label" for="date">月 / 日 / 週</label>
+          <input id="date" type="date" value="${esc(guestForm.date)}" oninput="guestForm.date=this.value">
+        </div>
+      </div>
+      <div class="flex" style="margin:12px 0;">
+        <label class="radio-label">
+          <input type="radio" name="mode" value="送貨" ${guestForm.mode === "送貨" ? "checked" : ""} onchange="toggleGuestMode('送貨')"> 送貨
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="mode" value="取貨" ${guestForm.mode === "取貨" ? "checked" : ""} onchange="toggleGuestMode('取貨')"> 取貨
+        </label>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label class="field-label" for="ptime">取貨 / 送貨時間</label>
+        <input id="ptime" type="datetime-local" value="${esc(guestForm.ptime)}" oninput="guestForm.ptime=this.value">
+      </div>
+      <div id="addrBox" style="margin-bottom:12px;display:${guestForm.mode === "送貨" ? "block" : "none"};">
+        <label class="field-label" for="addr">送貨地點</label>
+        <input id="addr" placeholder="請填送貨地址" value="${esc(guestForm.addr)}" oninput="guestForm.addr=this.value">
+      </div>
+      <div>
+        <label class="field-label" for="note">其他備註</label>
+        <textarea id="note" rows="2" placeholder="如有其他需求請填寫" oninput="guestForm.note=this.value">${esc(guestForm.note)}</textarea>
+      </div>
+    </div>
+  `;
+
+  const allCats = [...new Set(ITEMS.map(x => x.cat))];
+  h += `<div class="cat-pills">
+    <button type="button" class="pill ${guestCatFilter === "全部" ? "active" : ""}" onclick="setGuestCatFilter('全部')">全部</button>
+    ${allCats.map(c => `<button type="button" class="pill ${guestCatFilter === c ? "active" : ""}" onclick="setGuestCatFilter('${esc(c)}')">${esc(c)}</button>`).join("")}
+  </div>`;
+
+  const showCats = guestCatFilter === "全部" ? allCats : allCats.filter(c => c === guestCatFilter);
+
+  if (ITEMS.length === 0) {
+    h += `<div class="card"><p class="small">目前尚無任何品項，請聯繫老闆新增。</p></div>`;
+  }
+
+  showCats.forEach(c => {
+    h += `<div class="card"><h3>${esc(c)}</h3>`;
+    ITEMS.forEach((it, i) => {
+      if (it.cat !== c) return;
+      const def = getDefaultSize(it);
+      const sz = sizes[i] && it.prices[sizes[i]] !== undefined ? sizes[i] : def;
+      const priceKeys = Object.keys(it.prices || {});
+      const opts = priceKeys.map(s => `<option value="${esc(s)}" ${s === sz ? "selected" : ""}>${esc(s)}</option>`).join("");
+      const unitPrice = sz ? it.prices[sz] : 0;
+      const q = +(cart[i] || 0);
+      const sub = getItemSubtotal(i);
+
+      h += `
+        <div class="item ${q > 0 ? "selected" : ""}" id="item-row-${i}">
+          <div class="flex-between">
+            <div>
+              <b>${esc(it.name)}</b>
+              <span class="small" style="margin-left:6px;">${esc(it.pack || "")}${priceKeys.includes("7吋") ? " ・ 預設7吋" : ""}</span>
+            </div>
+            <div>
+              <span class="price-tag" id="item-price-${i}">單價 ${unitPrice} 元</span>
+              <span class="subtotal-tag" id="item-sub-${i}">${q > 0 ? `小計 ${sub} 元` : ""}</span>
+            </div>
+          </div>
+          <div class="flex" style="margin-top:8px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;">
+              尺寸
+              <select style="width:auto;padding:6px 8px;" onchange="changeItemSize(${i}, this.value)">${opts}</select>
+            </label>
+            <div class="qty-wrap">
+              <span class="small" style="margin-right:2px;">數量</span>
+              <button type="button" class="qty-btn" onclick="stepItemQty(${i}, -1)">−</button>
+              <input id="item-qty-${i}" class="qty" type="number" min="0" value="${q}" oninput="changeItemQty(${i}, this.value)">
+              <button type="button" class="qty-btn" onclick="stepItemQty(${i}, 1)">＋</button>
+            </div>
+            <label class="checkbox-label">
+              <input type="checkbox" ${cooked[i] ? "checked" : ""} onchange="toggleItemExtra(${i}, 'cooked', this.checked)"> 熟的 +5
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" ${thawed[i] ? "checked" : ""} onchange="toggleItemExtra(${i}, 'thawed', this.checked)"> 退冰 +3
+            </label>
+          </div>
+        </div>
+      `;
+    });
+    h += `</div>`;
+  });
+
+  h += `
+    <div class="total-bar">
+      <div style="font-size:18px;font-weight:700;color:#2f2a26;">總計：<span id="guestTotal">${calcTotal()}</span> 元</div>
+      <button type="button" class="btn" onclick="submitOrder()">送出訂單</button>
+    </div>
+  `;
+
+  el.innerHTML = h;
+}
+
+function submitOrder() {
+  const mode = guestForm.mode || "送貨";
+  const orderItems = [];
+  ITEMS.forEach((it, i) => {
+    const q = +(cart[i] || 0);
+    if (q > 0) {
+      const sz = sizes[i] && it.prices[sizes[i]] !== undefined ? sizes[i] : getDefaultSize(it);
+      orderItems.push({
+        name: it.name,
+        size: sz,
+        q,
+        price: Number(it.prices[sz] || 0),
+        cooked: !!cooked[i],
+        thawed: !!thawed[i]
+      });
+    }
+  });
+  if (!orderItems.length) {
+    showToast("請先選擇至少一個品項");
+    return;
+  }
+  const addr = (guestForm.addr || "").trim();
+  if (mode === "送貨" && !addr) {
+    showToast("請填寫送貨地點");
+    document.getElementById("addr")?.focus();
+    return;
+  }
+  const buyer = (guestForm.buyer || "玖玖").trim() || "玖玖";
+  const o = {
+    id: Date.now(),
+    buyer,
+    date: guestForm.date || "",
+    mode,
+    ptime: guestForm.ptime || "",
+    addr,
+    note: guestForm.note || "",
+    items: orderItems,
+    total: calcTotal(),
+    status: "待處理",
+    created: new Date().toLocaleString("zh-TW"),
+    history: []
+  };
+  orders.unshift(o);
+  saveOrders();
+  saveOrderToCloud(o, false);
+  cart = {};
+  sizes = {};
+  cooked = {};
+  thawed = {};
+  guestForm.note = "";
+  guestTab = "my";
+  showToast("訂單已送出，店家已收到您的叫貨單");
+  render();
+}
+
+function confirmOrder(id) {
+  const o = orders.find(x => x.id === id);
+  if (o) {
+    o.status = "已確認，待處理";
+    saveOrders();
+    saveOrderToCloud(o, false);
+    showToast("已確認接受訂單修改");
+    render();
+  }
+}
+
+// ========================= 老闆管理後台 =========================
+function setBossTab(tab) {
+  bossTab = tab;
+  if (tab === "orders") syncOrdersFromCloud(true);
+  render();
+}
+
+function buildBossNewSizeRowsHtml() {
+  return bossNewSizes.map((row, idx) => `
+    <div class="size-row">
+      <input type="text" placeholder="尺寸名稱（如 6吋、7吋、箱）" value="${esc(row.label)}"
+        oninput="bossNewSizes[${idx}].label=this.value">
+      <input type="number" step="any" min="0" placeholder="單價（元）" value="${esc(row.price)}"
+        oninput="bossNewSizes[${idx}].price=this.value">
+      ${bossNewSizes.length > 1
+        ? `<button type="button" class="btn btn2 btn-sm" onclick="removeNewSizeRow(${idx})">移除</button>`
+        : ""}
+    </div>
+  `).join("");
+}
+
+function addNewSizeRow() {
+  bossNewSizes.push({ label: "", price: "" });
+  const box = document.getElementById("newSizesBox");
+  if (box) box.innerHTML = buildBossNewSizeRowsHtml();
+}
+function removeNewSizeRow(idx) {
+  if (bossNewSizes.length <= 1) return;
+  bossNewSizes.splice(idx, 1);
+  const box = document.getElementById("newSizesBox");
+  if (box) box.innerHTML = buildBossNewSizeRowsHtml();
+}
+function onNewCatSelectChange(val) {
+  const customWrap = document.getElementById("newCatCustomWrap");
+  if (customWrap) customWrap.style.display = val === "__custom__" ? "block" : "none";
+}
+
+function addNewItem() {
+  const name = (document.getElementById("newItemName")?.value || "").trim();
+  const catSel = document.getElementById("newItemCat")?.value || "";
+  const catCustom = (document.getElementById("newItemCatCustom")?.value || "").trim();
+  const cat = catSel === "__custom__" ? catCustom : catSel;
+  const pack = (document.getElementById("newItemPack")?.value || "").trim();
+
+  if (!name) return showToast("請輸入品項名稱");
+  if (!cat) return showToast("請選擇或輸入分類");
+
+  const prices = {};
+  bossNewSizes.forEach(r => {
+    const label = String(r.label || "").trim();
+    const priceStr = String(r.price ?? "").trim();
+    if (label && priceStr !== "") {
+      const p = Number(priceStr);
+      if (!isNaN(p) && p >= 0) prices[label] = p;
+    }
+  });
+  if (Object.keys(prices).length === 0) return showToast("請至少輸入一組有效的尺寸與價格");
+
+  ITEMS.push({ name, cat, prices, pack });
+  saveItems();
+  bossNewSizes = [{ label: "6吋", price: "" }, { label: "7吋", price: "" }];
+  showToast(`已新增品項：${name}`);
+  render();
+}
+
+function startEditItem(idx) {
+  const it = ITEMS[idx];
+  if (!it) return;
+  editingItemIndex = idx;
+  bossEditSizes = Object.entries(it.prices || {}).map(([label, price]) => ({
+    label,
+    price: String(price)
+  }));
+  if (bossEditSizes.length === 0) bossEditSizes.push({ label: "7吋", price: "0" });
+  render();
+  setTimeout(() => {
+    document.getElementById(`edit-item-row-${idx}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, 50);
+}
+function cancelEditItem() {
+  editingItemIndex = null;
+  bossEditSizes = [];
+  render();
+}
+function buildEditSizeRowsHtml() {
+  return bossEditSizes.map((row, sIdx) => `
+    <div class="size-row">
+      <input type="text" placeholder="尺寸名稱" value="${esc(row.label)}"
+        oninput="bossEditSizes[${sIdx}].label=this.value">
+      <input type="number" step="any" min="0" placeholder="單價（元）" value="${esc(row.price)}"
+        oninput="bossEditSizes[${sIdx}].price=this.value">
+      ${bossEditSizes.length > 1
+        ? `<button type="button" class="btn btn2 btn-sm" onclick="removeEditSizeRow(${sIdx})">移除</button>`
+        : ""}
+    </div>
+  `).join("");
+}
+function addEditSizeRow() {
+  bossEditSizes.push({ label: "", price: "" });
+  const box = document.getElementById("editSizesBox");
+  if (box) box.innerHTML = buildEditSizeRowsHtml();
+}
+function removeEditSizeRow(sIdx) {
+  if (bossEditSizes.length <= 1) return;
+  bossEditSizes.splice(sIdx, 1);
+  const box = document.getElementById("editSizesBox");
+  if (box) box.innerHTML = buildEditSizeRowsHtml();
+}
+function onEditCatSelectChange(val) {
+  const customWrap = document.getElementById("editCatCustomWrap");
+  if (customWrap) customWrap.style.display = val === "__custom__" ? "block" : "none";
+}
+
+function saveEditItem(idx) {
+  const name = (document.getElementById("editItemName")?.value || "").trim();
+  const catSel = document.getElementById("editItemCat")?.value || "";
+  const catCustom = (document.getElementById("editItemCatCustom")?.value || "").trim();
+  const cat = catSel === "__custom__" ? catCustom : catSel;
+  const pack = (document.getElementById("editItemPack")?.value || "").trim();
+
+  if (!name) return showToast("品項名稱不能為空");
+  if (!cat) return showToast("分類不能為空");
+
+  const prices = {};
+  bossEditSizes.forEach(r => {
+    const label = String(r.label || "").trim();
+    const priceStr = String(r.price ?? "").trim();
+    if (label && priceStr !== "") {
+      const p = Number(priceStr);
+      if (!isNaN(p) && p >= 0) prices[label] = p;
+    }
+  });
+  if (Object.keys(prices).length === 0) return showToast("請至少保留一組有效的尺寸與價格");
+
+  ITEMS[idx] = { name, cat, prices, pack };
+  saveItems();
+  editingItemIndex = null;
+  bossEditSizes = [];
+  showToast(`已更新品項：${name}`);
+  render();
+}
+
+function deleteItem(idx) {
+  const it = ITEMS[idx];
+  if (!it) return;
+  openConfirm("刪除品項", `確定要刪除「${it.name}」嗎？刪除後會同步從客人點單畫面移除。`, () => {
+    ITEMS.splice(idx, 1);
+    saveItems();
+    if (editingItemIndex === idx) editingItemIndex = null;
+    else if (editingItemIndex !== null && editingItemIndex > idx) editingItemIndex--;
+    showToast(`已刪除品項：${it.name}`);
+    render();
+  });
+}
+
+function resetDefaultItems() {
+  openConfirm("還原預設品項", "確定要將品項還原為預設的 47 項商品嗎？目前自訂的新增與修改將被覆蓋。", () => {
+    ITEMS = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+    saveItems();
+    editingItemIndex = null;
+    showToast("已還原為預設 47 項品項");
+    render();
+  });
+}
+
+function renderBoss(el) {
+  const pendingOrdersCount = orders.filter(o => o.status === "待處理").length;
+
+  let h = `
+    <div class="tabs">
+      <button type="button" class="tab-btn ${bossTab === "orders" ? "active" : ""}" onclick="setBossTab('orders')">
+        訂單管理
+        ${pendingOrdersCount > 0 ? `<span class="tab-badge">${pendingOrdersCount}</span>` : ""}
+      </button>
+      <button type="button" class="tab-btn ${bossTab === "items" ? "active" : ""}" onclick="setBossTab('items')">品項與價格管理</button>
+    </div>
+  `;
+
+  if (bossTab === "orders") {
+    h += `
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:10px;">
+          <div>
+            <h2 style="margin:0;">訂單管理</h2>
+            <p class="small" style="margin:4px 0 0 0;">已連接 Google 試算表同步訂單。點訂單可以修改數量、單價、標記沒貨，並回傳給客人重新確認。</p>
+          </div>
+          <div class="flex">
+            <button type="button" class="btn btn2 btn-sm" onclick="syncOrdersFromCloud(true);showToast('已從雲端重新載入訂單');">重新整理</button>
+            <button type="button" class="btn btn2 btn-sm" onclick="exportCSV()">匯出已處理訂單 Excel (CSV)</button>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          ${orders.map(o => {
+            const statusCls = o.status === "已處理入檔" ? "badge-green" : (o.status.includes("修改") ? "badge-amber" : "");
+            return `
+              <div style="border:1px solid #ece8e0;padding:14px;border-radius:10px;margin-bottom:10px;">
+                <div class="flex-between">
+                  <b>${esc(o.buyer)} <span class="small">下單：${esc(o.created)}</span></b>
+                  <span class="badge ${statusCls}">${esc(o.status)}</span>
+                </div>
+                <div class="small" style="margin:6px 0;">
+                  ${esc(o.mode)} ${esc(o.ptime || "")} ・ 地點：${esc(o.addr || "自取")} ・ 總計 <b>${o.total} 元</b>
+                </div>
+                <div style="font-size:13px;color:#444;margin:6px 0;">
+                  ${o.items.map(i => `${esc(i.name)} ${esc(i.size)} x${i.q}（${i.price}元${i.cooked ? " 熟的" : ""}${i.thawed ? " 退冰" : ""}）`).join(" / ")}
+                </div>
+                ${o.note ? `<div class="small" style="color:#555;margin-bottom:6px;">備註：${esc(o.note)}</div>` : ""}
+                <div class="flex" style="margin-top:8px;">
+                  <button type="button" class="btn btn2 btn-sm" onclick="editOrder(${o.id})">修改訂單 / 回傳</button>
+                  <button type="button" class="btn btn-green btn-sm" onclick="doneOrder(${o.id})">標記已處理入檔</button>
+                  <button type="button" class="btn btn-red btn-sm" onclick="delOrder(${o.id})">刪除</button>
+                </div>
+                <div id="edit-${o.id}"></div>
+              </div>
+            `;
+          }).join("") || `<p class="small">目前還沒有任何訂單</p>`}
+        </div>
+      </div>
+    `;
+    el.innerHTML = h;
+    return;
+  }
+
+  // 品項與價格管理
+  const cats = getAllCategories();
+  const catOptionsHtml = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("") +
+    `<option value="__custom__">＋ 自行輸入新分類</option>`;
+
+  h += `
+    <div class="card">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0;">品項與價格管理（共 ${ITEMS.length} 項）</h2>
+          <p class="small" style="margin:4px 0 0 0;">變更會即時存入瀏覽器（bbq_items）並自動同步至 Google 雲端品項表。</p>
+        </div>
+        <button type="button" class="btn btn2 btn-sm" onclick="resetDefaultItems()">還原預設 47 項品項</button>
+      </div>
+
+      <div class="form-box">
+        <b style="display:block;margin-bottom:10px;font-size:15px;">＋ 新增品項</b>
+        <div class="grid-3">
+          <div>
+            <label class="field-label" for="newItemName">品名</label>
+            <input id="newItemName" placeholder="例如：豬里肌蔥捲">
+          </div>
+          <div>
+            <label class="field-label" for="newItemCat">分類</label>
+            <select id="newItemCat" onchange="onNewCatSelectChange(this.value)">${catOptionsHtml}</select>
+          </div>
+          <div>
+            <label class="field-label" for="newItemPack">包裝說明</label>
+            <input id="newItemPack" placeholder="例如：5支、10入、1箱">
+          </div>
+        </div>
+        <div id="newCatCustomWrap" style="display:none;margin-top:8px;">
+          <label class="field-label" for="newItemCatCustom">輸入新分類名稱</label>
+          <input id="newItemCatCustom" placeholder="例如：海鮮、蔬菜、飲料">
+        </div>
+        <div style="margin-top:10px;">
+          <div class="flex-between" style="margin-bottom:6px;">
+            <label class="field-label" style="margin:0;">尺寸與價格（可設定多組規格）</label>
+            <button type="button" class="btn btn2 btn-sm" onclick="addNewSizeRow()">＋ 新增尺寸規格</button>
+          </div>
+          <div id="newSizesBox">${buildBossNewSizeRowsHtml()}</div>
+        </div>
+        <div style="margin-top:10px;">
+          <button type="button" class="btn btn-sm" onclick="addNewItem()">新增品項</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>品名</th>
+              <th>分類</th>
+              <th>尺寸價</th>
+              <th>包裝</th>
+              <th style="width:140px;">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ITEMS.map((it, idx) => {
+              const priceText = Object.entries(it.prices || {})
+                .map(([k, v]) => `${esc(k)}: ${v}元`)
+                .join(" / ");
+              const rowHtml = `
+                <tr>
+                  <td><b>${esc(it.name)}</b></td>
+                  <td>${esc(it.cat)}</td>
+                  <td>${priceText}</td>
+                  <td>${esc(it.pack || "")}</td>
+                  <td>
+                    <div class="flex" style="gap:6px;">
+                      <button type="button" class="btn btn2 btn-sm" onclick="startEditItem(${idx})">編輯</button>
+                      <button type="button" class="btn btn-red btn-sm" onclick="deleteItem(${idx})">刪除</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+              if (editingItemIndex === idx) {
+                const editCatOptions = cats.map(c =>
+                  `<option value="${esc(c)}" ${c === it.cat ? "selected" : ""}>${esc(c)}</option>`
+                ).join("") + `<option value="__custom__">＋ 自行輸入新分類</option>`;
+                return rowHtml + `
+                  <tr id="edit-item-row-${idx}">
+                    <td colspan="5" style="padding:6px;">
+                      <div class="edit-panel">
+                        <b style="display:block;margin-bottom:8px;font-size:14px;">編輯品項：${esc(it.name)}</b>
+                        <div class="grid-3">
+                          <div>
+                            <label class="field-label" for="editItemName">品名</label>
+                            <input id="editItemName" value="${esc(it.name)}">
+                          </div>
+                          <div>
+                            <label class="field-label" for="editItemCat">分類</label>
+                            <select id="editItemCat" onchange="onEditCatSelectChange(this.value)">${editCatOptions}</select>
+                          </div>
+                          <div>
+                            <label class="field-label" for="editItemPack">包裝說明</label>
+                            <input id="editItemPack" value="${esc(it.pack || "")}">
+                          </div>
+                        </div>
+                        <div id="editCatCustomWrap" style="display:none;margin-top:8px;">
+                          <label class="field-label" for="editItemCatCustom">輸入新分類名稱</label>
+                          <input id="editItemCatCustom" placeholder="請輸入分類名稱">
+                        </div>
+                        <div style="margin-top:10px;">
+                          <div class="flex-between" style="margin-bottom:6px;">
+                            <label class="field-label" style="margin:0;">各尺寸單價</label>
+                            <button type="button" class="btn btn2 btn-sm" onclick="addEditSizeRow()">＋ 新增尺寸</button>
+                          </div>
+                          <div id="editSizesBox">${buildEditSizeRowsHtml()}</div>
+                        </div>
+                        <div class="flex" style="margin-top:10px;">
+                          <button type="button" class="btn btn-sm" onclick="saveEditItem(${idx})">儲存變更</button>
+                          <button type="button" class="btn btn2 btn-sm" onclick="cancelEditItem()">取消</button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }
+              return rowHtml;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  el.innerHTML = h;
+}
+
+// 老闆訂單操作
+function editOrder(id) {
+  const o = orders.find(x => x.id === id);
+  const box = document.getElementById("edit-" + id);
+  if (!o || !box) return;
+  box.innerHTML = `
+    <div style="background:#fff7ed;border:1px solid #fed7aa;padding:12px;border-radius:8px;margin-top:10px;">
+      <b>修改這張訂單</b>
+      <p class="small" style="margin:4px 0 8px 0;">直接調整數量或單價（數量 0 = 取消該品項），完成後按回傳。</p>
+      ${o.items.map((it, j) => `
+        <div class="flex" style="margin-bottom:6px;">
+          <span style="min-width:110px;">${esc(it.name)} ${esc(it.size)}</span>
+          數量 <input style="width:70px;padding:6px;" type="number" min="0" value="${it.q}" onchange="updateOrderItem(${id},${j},'q',this.value)">
+          單價 <input style="width:76px;padding:6px;" type="number" step="any" min="0" value="${it.price}" onchange="updateOrderItem(${id},${j},'price',this.value)">
+          <button type="button" class="btn btn2 btn-sm" onclick="updateOrderItem(${id},${j},'q',0);render();editOrder(${id});">沒貨取消</button>
+        </div>
+      `).join("")}
+      <div style="margin:8px 0;">
+        <label class="field-label" for="msg-${id}">回傳給客戶的訊息</label>
+        <input id="msg-${id}" placeholder="例如：牛肉串沒貨改成牛五花，請確認">
+      </div>
+      <button type="button" class="btn btn-sm" onclick="sendBack(${id})">回傳給客戶重新確認</button>
+    </div>
+  `;
+}
+
+function updateOrderItem(orderId, itemIdx, field, value) {
+  const o = orders.find(x => x.id === orderId);
+  if (!o || !o.items[itemIdx]) return;
+  o.items[itemIdx][field] = Number(value) || 0;
+  saveOrders();
+}
+
+function sendBack(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o) return;
+  o.items = o.items.filter(i => i.q > 0);
+  o.total = o.items.reduce((s, i) => s + i.q * (Number(i.price) + (i.cooked ? 5 : 0) + (i.thawed ? 3 : 0)), 0);
+  o.status = "老闆已修改，待客戶確認";
+  o.history.push({
+    t: new Date().toLocaleString("zh-TW"),
+    msg: document.getElementById("msg-" + id)?.value || "老闆已修改"
+  });
+  saveOrders();
+  saveOrderToCloud(o, false);
+  showToast("已回傳給客戶重新確認");
+  render();
+}
+
+function doneOrder(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o) return;
+  o.status = "已處理入檔";
+  saveOrders();
+  saveOrderToCloud(o, false);
+  showToast("已標記為已處理入檔");
+  render();
+}
+
+function delOrder(id) {
+  openConfirm("刪除訂單", "確定要刪除這筆訂單嗎？此動作無法復原。", () => {
+    orders = orders.filter(x => x.id !== id);
+    saveOrders();
+    deleteOrderFromCloud(id);
+    showToast("已刪除訂單");
+    render();
+  });
+}
+
+function exportCSV() {
+  const rows = [["下單時間", "訂購人", "取貨/送貨", "時間", "送貨地點", "品項", "尺寸", "數量", "單價", "總計"]];
+  orders.filter(o => o.status === "已處理入檔").forEach(o => {
+    o.items.forEach(i => {
+      rows.push([o.created, o.buyer, o.mode, o.ptime, o.addr || "", i.name, i.size, i.q, i.price, o.total]);
+    });
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFF" + csv);
+  a.download = "已處理訂單.csv";
+  a.click();
+}
+
+// 初始啟動並向雲端同步最新品項與訂單
+render();
+syncItemsFromCloud(true);
+syncOrdersFromCloud(true);
+</script>
+</body>
+</html>
