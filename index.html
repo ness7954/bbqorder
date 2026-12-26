@@ -1775,6 +1775,23 @@ setInterval(() => {
   if (needRerender) render();
 }, 1000);
 
+
+// 基礎防右鍵、防檢視原始碼與防另存網頁
+document.addEventListener("contextmenu", e => {
+  e.preventDefault();
+});
+
+document.addEventListener("keydown", e => {
+  const key = (e.key || "").toLowerCase();
+  const isDevTools =
+    key === "f12" ||
+    ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c"].includes(key)) ||
+    ((e.ctrlKey || e.metaKey) && ["u", "s"].includes(key));
+  if (isDevTools) {
+    e.preventDefault();
+  }
+});
+
 // 初始啟動並向雲端同步最新品項與訂單
 render();
 syncItemsFromCloud(true);
