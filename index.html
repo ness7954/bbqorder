@@ -384,11 +384,18 @@ const DEFAULT_ITEMS = [
 const DEFAULT_CATS = ["捲類", "豬/牛/羊", "雞", "加工", "箱購"];
 const ITEMS_KEY = "bbq_items";
 const ORDERS_KEY = "bbq_orders";
+const GUEST_PHONE_KEY = "bbq_last_phone";
+const GUEST_NAME_KEY = "bbq_last_name";
 
 // Google Apps Script 雲端品項與訂單同步設定
 const GAS_URL = "https://script.google.com/macros/s/AKfycbxDwzLJ8NyTS0LMUnpfIT7nwj3DMryDA7aYhqX4BxysiyFWJwVL6uFr9yXAZhrk-kaF/exec";
 const GAS_ADMIN_TOKEN = "boss0000"; // 請與 GAS 腳本內的 ADMIN_TOKEN 保持一致
 let bossSessionToken = "";
+
+// 電話號碼正規化（只保留數字，避免 0912-345-678 與 0912345678 比對失敗）
+function normalizePhone(p) {
+  return String(p || "").replace(/\D/g, "");
+}
 
 // localStorage 讀寫
 function loadItems() {
@@ -434,9 +441,7 @@ async function syncItemsFromCloud(shouldRender = false) {
       localStorage.setItem(ITEMS_KEY, JSON.stringify(ITEMS));
       if (shouldRender) render();
     }
-  } catch (e) {
-    // 離線或逾時時保留 localStorage / DEFAULT_ITEMS
-  }
+  } catch (e) {}
 }
 
 function loadOrders() {
@@ -464,9 +469,7 @@ async function syncOrdersFromCloud(shouldRender = false) {
       saveOrders();
       if (shouldRender) render();
     }
-  } catch (e) {
-    // 離線或逾時時保留 localStorage
-  }
+  } catch (e) {}
 }
 
 function saveOrderToCloud(order, silent = false) {
@@ -513,7 +516,7 @@ function deleteOrderFromCloud(id) {
 // 全域狀態
 let ITEMS = loadItems();
 let orders = loadOrders();
-let user = null; // null | { name, role: 'guest' | 'boss' }
+let user = null; // null | { name, phone, role: 'guest' | 'boss' }
 let loginView = window.location.hash === "#admin" ? "admin" : "guest"; // 'guest' | 'admin'
 
 // 客人端狀態
@@ -523,10 +526,20 @@ let cart = {};
 let sizes = {};
 let cooked = {};
 let thawed = {};
-let guestForm = { buyer: "玖玖", date: "", mode: "送貨", ptime: "", addr: "", note: "" };
+let guestForm = {
+  buyer: localStorage.getItem(GUEST_NAME_KEY) || "",
+  phone: localStorage.getItem(GUEST_PHONE_KEY) || "",
+  date: "",
+  mode: "送貨",
+  ptime: "",
+  addr: "",
+  note: ""
+};
+let lookupPhone = localStorage.getItem(GUEST_PHONE_KEY) || "";
 
 // 老闆後台狀態
 let bossTab = "orders"; // 'orders' | 'items'
+let bossOrderFilter = "";
 let editingItemIndex = null;
 let bossNewSizes = [{ label: "6吋", price: "" }, { label: "7吋", price: "" }];
 let bossEditSizes = [];
@@ -606,38 +619,40 @@ function backToGuestLogin() {
   render();
 }
 
-// 登入驗證
-function guestLogin() {
-  const a = (document.getElementById("gAcc")?.value || "").trim();
-  const p = (document.getElementById("gPwd")?.value || "").trim();
-  if (a === "玖玖" && p === "1111") {
-    user = { name: "玖玖", role: "guest" };
-    guestTab = "order";
-    ITEMS = loadItems();
-    orders = loadOrders();
-    render();
-    syncItemsFromCloud(true);
-    syncOrdersFromCloud(true);
-  } else {
-    showToast("帳號或密碼錯誤，請重新輸入或使用快速登入");
-  }
-}
+// 客人電話綁定登入
+function guestPhoneLogin(goToMyTab = false) {
+  const rawPhone = (document.getElementById("gPhone")?.value || "").trim();
+  const phone = normalizePhone(rawPhone);
+  const name = (document.getElementById("gName")?.value || "").trim();
 
-function quickGuestLogin() {
-  const a = document.getElementById("gAcc");
-  const p = document.getElementById("gPwd");
-  if (a && p) {
-    a.value = "玖玖";
-    p.value = "1111";
+  if (phone.length < 8) {
+    showToast("請輸入正確的電話號碼（至少 8 碼數字）");
+    document.getElementById("gPhone")?.focus();
+    return;
   }
-  guestLogin();
+
+  localStorage.setItem(GUEST_PHONE_KEY, phone);
+  if (name) localStorage.setItem(GUEST_NAME_KEY, name);
+
+  const displayName = name || guestForm.buyer || phone;
+  guestForm.phone = phone;
+  guestForm.buyer = displayName;
+  lookupPhone = phone;
+
+  user = { name: displayName, phone, role: "guest" };
+  guestTab = goToMyTab ? "my" : "order";
+  ITEMS = loadItems();
+  orders = loadOrders();
+  render();
+  syncItemsFromCloud(true);
+  syncOrdersFromCloud(true);
 }
 
 function bossLogin() {
   const a = (document.getElementById("bAcc")?.value || "").trim();
   const p = (document.getElementById("bPwd")?.value || "").trim();
   if (a === "老闆" && p === "0000") {
-    user = { name: "老闆", role: "boss" };
+    user = { name: "老闆", phone: "", role: "boss" };
     bossSessionToken = GAS_ADMIN_TOKEN;
     bossTab = "orders";
     ITEMS = loadItems();
@@ -693,23 +708,25 @@ function render() {
       footerEl.innerHTML = "";
     } else {
       titleEl.textContent = "烤肉叫貨系統";
+      const savedPhone = localStorage.getItem(GUEST_PHONE_KEY) || "";
+      const savedName = localStorage.getItem(GUEST_NAME_KEY) || "";
       el.innerHTML = `
         <div class="card" style="max-width:480px;margin:28px auto;padding:28px;">
           <h2>客人登入</h2>
-          <p class="small" style="margin:0 0 18px 0;">請輸入您的專屬帳號與密碼開始線上叫貨。</p>
+          <p class="small" style="margin:0 0 18px 0;">輸入您的電話號碼即可開始叫貨，下次只要用同一支電話就能查詢您的所有訂單。</p>
           <div style="margin-bottom:14px;">
-            <label class="field-label" for="gAcc">帳號</label>
-            <input id="gAcc" placeholder="請輸入帳號，例如：玖玖" onkeydown="if(event.key==='Enter')guestLogin()">
+            <label class="field-label" for="gPhone">電話號碼（必填・用來綁定訂單）</label>
+            <input id="gPhone" type="tel" inputmode="tel" placeholder="例如：0912345678" value="${esc(savedPhone)}" onkeydown="if(event.key==='Enter')guestPhoneLogin(false)">
           </div>
           <div style="margin-bottom:18px;">
-            <label class="field-label" for="gPwd">密碼</label>
-            <input id="gPwd" type="password" placeholder="請輸入密碼" onkeydown="if(event.key==='Enter')guestLogin()">
+            <label class="field-label" for="gName">訂購人／店名（選填）</label>
+            <input id="gName" placeholder="例如：玖玖" value="${esc(savedName)}" onkeydown="if(event.key==='Enter')guestPhoneLogin(false)">
           </div>
           <div class="flex">
-            <button type="button" class="btn" style="flex:1;" onclick="guestLogin()">登入</button>
-            <button type="button" class="btn btn2" onclick="quickGuestLogin()">客人快速登入（玖玖）</button>
+            <button type="button" class="btn" style="flex:1;" onclick="guestPhoneLogin(false)">開始叫貨</button>
+            <button type="button" class="btn btn2" onclick="guestPhoneLogin(true)">用電話查訂單</button>
           </div>
-          <p class="small" style="margin:16px 0 0 0;">這是您的專屬線上叫貨入口，品項與訂單已連接雲端同步。</p>
+          <p class="small" style="margin:16px 0 0 0;">不需要記密碼，品項與訂單已連接雲端同步。</p>
         </div>
       `;
       footerEl.innerHTML = `<a class="admin-link" href="#admin" onclick="openAdminLogin();return false;">店家後台管理</a>`;
@@ -725,7 +742,7 @@ function render() {
     renderBoss(el);
   } else {
     titleEl.textContent = "烤肉叫貨系統";
-    whoEl.innerHTML = `${esc(user.name)} ・ <a href="#" onclick="logout();return false" style="color:#fff;text-decoration:underline;">登出</a>`;
+    whoEl.innerHTML = `${esc(user.phone)} ・ <a href="#" onclick="logout();return false" style="color:#fff;text-decoration:underline;">切換電話</a>`;
     renderGuest(el);
   }
 }
@@ -813,32 +830,54 @@ function setGuestCatFilter(cat) {
   render();
 }
 
+function searchOrdersByPhone() {
+  const val = normalizePhone(document.getElementById("lookupPhoneInput")?.value || "");
+  if (val.length < 8) {
+    showToast("請輸入至少 8 碼的電話號碼");
+    return;
+  }
+  lookupPhone = val;
+  syncOrdersFromCloud(true);
+  render();
+}
+
+function getOrdersForPhone(phoneStr) {
+  const target = normalizePhone(phoneStr);
+  if (!target) return [];
+  return orders.filter(o => normalizePhone(o.phone) === target);
+}
+
 function renderGuest(el) {
-  const pendingConfirmCount = orders.filter(
-    o => (o.buyer === "玖玖" || o.buyer === guestForm.buyer) && o.status === "老闆已修改，待客戶確認"
-  ).length;
+  const activePhone = normalizePhone(lookupPhone || user.phone);
+  const myOrders = getOrdersForPhone(activePhone);
+  const pendingConfirmCount = myOrders.filter(o => o.status === "老闆已修改，待客戶確認").length;
 
   let h = `
     <div class="tabs">
       <button type="button" class="tab-btn ${guestTab === "order" ? "active" : ""}" onclick="setGuestTab('order')">線上叫貨</button>
       <button type="button" class="tab-btn ${guestTab === "my" ? "active" : ""}" onclick="setGuestTab('my')">
-        我的訂單
+        查詢訂單
         ${pendingConfirmCount > 0 ? `<span class="tab-badge">${pendingConfirmCount}</span>` : ""}
       </button>
     </div>
   `;
 
   if (guestTab === "my") {
-    const list = orders.filter(o => o.buyer === "玖玖" || o.buyer === guestForm.buyer);
     h += `<div class="card">
-      <div class="flex-between" style="margin-bottom:8px;">
-        <h2 style="margin:0;">我的訂單紀錄</h2>
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h2 style="margin:0;">電話查詢訂單</h2>
         <button type="button" class="btn btn2 btn-sm" onclick="syncOrdersFromCloud(true);showToast('已重新整理雲端訂單');">重新整理</button>
-      </div>`;
-    if (!list.length) {
-      h += `<p class="small" style="margin:8px 0 0 0;">目前還沒有任何訂單，歡迎至「線上叫貨」選購。</p>`;
+      </div>
+      <div class="flex" style="margin-bottom:12px;">
+        <input id="lookupPhoneInput" type="tel" inputmode="tel" style="flex:1;min-width:180px;" placeholder="輸入電話號碼查詢訂單" value="${esc(activePhone)}" onkeydown="if(event.key==='Enter')searchOrdersByPhone()">
+        <button type="button" class="btn btn-sm" onclick="searchOrdersByPhone()">查詢</button>
+      </div>
+      <p class="small" style="margin:0 0 8px 0;">目前顯示電話 <b>${esc(activePhone)}</b> 的訂單紀錄（共 ${myOrders.length} 筆）</p>`;
+
+    if (!myOrders.length) {
+      h += `<p class="small" style="margin:12px 0 0 0;">找不到此電話的訂單紀錄，請確認號碼是否正確，或至「線上叫貨」下單。</p>`;
     } else {
-      h += list.map(o => {
+      h += myOrders.map(o => {
         const statusCls = o.status === "已處理入檔" ? "badge-green" : (o.status.includes("修改") ? "badge-amber" : "");
         const lastMsg = o.history && o.history.length ? o.history[o.history.length - 1] : null;
         return `
@@ -848,7 +887,7 @@ function renderGuest(el) {
               <span class="badge ${statusCls}">${esc(o.status)}</span>
             </div>
             <div class="small" style="margin:6px 0;">
-              ${esc(o.mode)} ${esc(o.ptime || "")} ${o.addr ? "・" + esc(o.addr) : ""} ・ 總計 <b>${o.total} 元</b>
+              訂購人：${esc(o.buyer)} ・ ${esc(o.mode)} ${esc(o.ptime || "")} ${o.addr ? "・" + esc(o.addr) : ""} ・ 總計 <b>${o.total} 元</b>
             </div>
             <div style="font-size:13px;margin:8px 0;">
               ${o.items.map(i => `${esc(i.name)} ${esc(i.size)} x${i.q}（${i.price}元${i.cooked ? "・熟的+5" : ""}${i.thawed ? "・退冰+3" : ""}）`).join("<br>")}
@@ -868,16 +907,26 @@ function renderGuest(el) {
   // 線上叫貨畫面
   h += `
     <div class="card">
-      <h2>叫貨單 - ${esc(guestForm.buyer || "玖玖")}</h2>
+      <h2>叫貨單</h2>
       <p class="small" style="margin:0 0 12px 0;">預設 7吋，要 6吋請自行變更。熟的 +5元、退冰 +3元</p>
       <div class="grid">
         <div>
-          <label class="field-label" for="buyer">訂購人</label>
-          <input id="buyer" value="${esc(guestForm.buyer)}" oninput="guestForm.buyer=this.value">
+          <label class="field-label" for="guestPhone">聯絡電話（查詢訂單用）</label>
+          <input id="guestPhone" type="tel" inputmode="tel" value="${esc(guestForm.phone || user.phone)}" oninput="guestForm.phone=this.value">
         </div>
+        <div>
+          <label class="field-label" for="buyer">訂購人／店名</label>
+          <input id="buyer" placeholder="例如：玖玖" value="${esc(guestForm.buyer)}" oninput="guestForm.buyer=this.value">
+        </div>
+      </div>
+      <div class="grid" style="margin-top:12px;">
         <div>
           <label class="field-label" for="date">月 / 日 / 週</label>
           <input id="date" type="date" value="${esc(guestForm.date)}" oninput="guestForm.date=this.value">
+        </div>
+        <div>
+          <label class="field-label" for="ptime">取貨 / 送貨時間</label>
+          <input id="ptime" type="datetime-local" value="${esc(guestForm.ptime)}" oninput="guestForm.ptime=this.value">
         </div>
       </div>
       <div class="flex" style="margin:12px 0;">
@@ -887,10 +936,6 @@ function renderGuest(el) {
         <label class="radio-label">
           <input type="radio" name="mode" value="取貨" ${guestForm.mode === "取貨" ? "checked" : ""} onchange="toggleGuestMode('取貨')"> 取貨
         </label>
-      </div>
-      <div style="margin-bottom:12px;">
-        <label class="field-label" for="ptime">取貨 / 送貨時間</label>
-        <input id="ptime" type="datetime-local" value="${esc(guestForm.ptime)}" oninput="guestForm.ptime=this.value">
       </div>
       <div id="addrBox" style="margin-bottom:12px;display:${guestForm.mode === "送貨" ? "block" : "none"};">
         <label class="field-label" for="addr">送貨地點</label>
@@ -994,15 +1039,30 @@ function submitOrder() {
     showToast("請先選擇至少一個品項");
     return;
   }
+  const phone = normalizePhone(guestForm.phone || user.phone);
+  if (phone.length < 8) {
+    showToast("請填寫正確的聯絡電話（至少 8 碼）");
+    document.getElementById("guestPhone")?.focus();
+    return;
+  }
   const addr = (guestForm.addr || "").trim();
   if (mode === "送貨" && !addr) {
     showToast("請填寫送貨地點");
     document.getElementById("addr")?.focus();
     return;
   }
-  const buyer = (guestForm.buyer || "玖玖").trim() || "玖玖";
+  const buyer = (guestForm.buyer || phone).trim() || phone;
+
+  // 記住最近一次電話與名稱
+  localStorage.setItem(GUEST_PHONE_KEY, phone);
+  localStorage.setItem(GUEST_NAME_KEY, buyer);
+  lookupPhone = phone;
+  user.phone = phone;
+  user.name = buyer;
+
   const o = {
     id: Date.now(),
+    phone,
     buyer,
     date: guestForm.date || "",
     mode,
@@ -1024,7 +1084,7 @@ function submitOrder() {
   thawed = {};
   guestForm.note = "";
   guestTab = "my";
-  showToast("訂單已送出，店家已收到您的叫貨單");
+  showToast("訂單已送出，日後可用此電話查詢");
   render();
 }
 
@@ -1218,25 +1278,35 @@ function renderBoss(el) {
   `;
 
   if (bossTab === "orders") {
+    const q = normalizePhone(bossOrderFilter);
+    const filteredOrders = q
+      ? orders.filter(o => normalizePhone(o.phone).includes(q))
+      : orders;
+
     h += `
       <div class="card">
         <div class="flex-between" style="margin-bottom:10px;">
           <div>
             <h2 style="margin:0;">訂單管理</h2>
-            <p class="small" style="margin:4px 0 0 0;">已連接 Google 試算表同步訂單。點訂單可以修改數量、單價、標記沒貨，並回傳給客人重新確認。</p>
+            <p class="small" style="margin:4px 0 0 0;">已連接 Google 試算表同步訂單。可依電話號碼篩選，並修改數量、單價、回傳給客人確認。</p>
           </div>
           <div class="flex">
             <button type="button" class="btn btn2 btn-sm" onclick="syncOrdersFromCloud(true);showToast('已從雲端重新載入訂單');">重新整理</button>
             <button type="button" class="btn btn2 btn-sm" onclick="exportCSV()">匯出已處理訂單 Excel (CSV)</button>
           </div>
         </div>
+        <div class="flex" style="margin-bottom:12px;">
+          <input id="bossOrderFilterInput" type="tel" style="flex:1;min-width:180px;" placeholder="輸入客人電話篩選訂單（留空顯示全部）" value="${esc(bossOrderFilter)}" oninput="bossOrderFilter=this.value">
+          <button type="button" class="btn btn-sm" onclick="render()">篩選</button>
+          ${bossOrderFilter ? `<button type="button" class="btn btn2 btn-sm" onclick="bossOrderFilter='';render();">清除</button>` : ""}
+        </div>
         <div style="margin-top:12px;">
-          ${orders.map(o => {
+          ${filteredOrders.map(o => {
             const statusCls = o.status === "已處理入檔" ? "badge-green" : (o.status.includes("修改") ? "badge-amber" : "");
             return `
               <div style="border:1px solid #ece8e0;padding:14px;border-radius:10px;margin-bottom:10px;">
                 <div class="flex-between">
-                  <b>${esc(o.buyer)} <span class="small">下單：${esc(o.created)}</span></b>
+                  <b>${esc(o.buyer)} ${o.phone ? `・ ${esc(o.phone)}` : ""} <span class="small">下單：${esc(o.created)}</span></b>
                   <span class="badge ${statusCls}">${esc(o.status)}</span>
                 </div>
                 <div class="small" style="margin:6px 0;">
@@ -1254,7 +1324,7 @@ function renderBoss(el) {
                 <div id="edit-${o.id}"></div>
               </div>
             `;
-          }).join("") || `<p class="small">目前還沒有任何訂單</p>`}
+          }).join("") || `<p class="small">目前沒有符合條件的訂單</p>`}
         </div>
       </div>
     `;
@@ -1463,10 +1533,10 @@ function delOrder(id) {
 }
 
 function exportCSV() {
-  const rows = [["下單時間", "訂購人", "取貨/送貨", "時間", "送貨地點", "品項", "尺寸", "數量", "單價", "總計"]];
+  const rows = [["下單時間", "電話", "訂購人", "取貨/送貨", "時間", "送貨地點", "品項", "尺寸", "數量", "單價", "總計"]];
   orders.filter(o => o.status === "已處理入檔").forEach(o => {
     o.items.forEach(i => {
-      rows.push([o.created, o.buyer, o.mode, o.ptime, o.addr || "", i.name, i.size, i.q, i.price, o.total]);
+      rows.push([o.created, o.phone || "", o.buyer, o.mode, o.ptime, o.addr || "", i.name, i.size, i.q, i.price, o.total]);
     });
   });
   const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
